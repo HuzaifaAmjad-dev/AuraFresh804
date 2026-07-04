@@ -12,11 +12,13 @@ import {
   Tag,
   LogOut,
   Sparkles,
+  ChartNoAxesCombined
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 const navItems = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/analytics", label: "Analytics", icon: ChartNoAxesCombined },
   { href: "/admin/products", label: "Products", icon: Package },
   { href: "/admin/orders", label: "Orders", icon: ShoppingBag },
   { href: "/admin/categories", label: "Categories", icon: Tag },

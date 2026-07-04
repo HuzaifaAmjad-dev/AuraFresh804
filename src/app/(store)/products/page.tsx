@@ -32,6 +32,7 @@ async function getProducts(category?: string) {
 
 async function getCategories() {
   return db.query.categories.findMany({
+    where: (c, { eq }) => eq(c.isDeleted, false),
     orderBy: (c, { asc }) => [asc(c.name)],
   })
 }

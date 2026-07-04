@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/db"
 import { categories } from "@/lib/schema"
-import { desc } from "drizzle-orm"
+import { desc, eq } from "drizzle-orm"
 import { createId } from "@paralleldrive/cuid2"
 import slugify from "slugify"
 import { z } from "zod"
@@ -17,6 +17,7 @@ const categorySchema = z.object({
 export async function GET() {
   try {
     const result = await db.query.categories.findMany({
+      where: (c, { eq }) => eq(c.isDeleted, false),
       with: { products: true },
       orderBy: [desc(categories.createdAt)],
     })

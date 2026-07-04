@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/db"
-import { categories } from "@/lib/schema"
-import { eq } from "drizzle-orm"
+import { categories, products } from "@/lib/schema"
+import { eq, and, count } from "drizzle-orm"
 import slugify from "slugify"
 
 export const dynamic = "force-dynamic"
@@ -60,9 +60,36 @@ export async function DELETE(
   try {
     const { id } = await params
 
-    await db.delete(categories).where(eq(categories.id, id))
+    const existing = await db.query.categories.findFirst({
+      where: (c, { eq }) => eq(c.id, id),
+    })
 
-    return NextResponse.json({ success: true })
+    if (!existing) {
+      return NextResponse.json({ error: "Category not found" }, { status: 404 })
+    }
+
+    // Count active (non-deleted) products still in this category, just for the response message
+    const [{ value: activeProductCount }] = await db
+      .select({ value: count() })
+      .from(products)
+      .where(and(eq(products.categoryId, id), eq(products.isDeleted, false)))
+
+    // Soft delete — never hard-delete a category that products may reference.
+    // Any product ever ordered has a row in order_items with onDelete: "restrict",
+    // so a hard delete on categories cascading to products would eventually hit
+    // that same foreign key wall. Soft delete keeps order history intact.
+    await db
+      .update(categories)
+      .set({ isDeleted: true, updatedAt: new Date() })
+      .where(eq(categories.id, id))
+
+    return NextResponse.json({
+      success: true,
+      message:
+        activeProductCount > 0
+          ? `Category archived. ${activeProductCount} product(s) still reference it — consider reassigning them.`
+          : "Category archived.",
+    })
   } catch (error: any) {
     console.error("Category DELETE error:", error)
     return NextResponse.json({ error: "Failed to delete category", details: error.message }, { status: 500 })
