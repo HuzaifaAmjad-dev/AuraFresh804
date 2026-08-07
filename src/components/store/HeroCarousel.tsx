@@ -9,21 +9,21 @@ import { Button } from "@/components/ui/button"
 
 const slides = [
   {
-    image: "/images/1.jpg",
+    image: "/images/1.png",
     tag: "New Arrival",
     title: "The Art of",
     highlight: "Fine Fragrance",
     desc: "Explore our curated collection of luxury perfumes. Each scent tells a story — find the one that speaks to your soul.",
   },
   {
-    image: "/images/2.jpg",
+    image: "/images/2.png",
     tag: "Premium Collection",
     title: "Luxury Scents",
     highlight: "For Every Occasion",
     desc: "From morning freshness to evening elegance — discover perfumes crafted for every moment of your day.",
   },
   {
-    image: "/images/3.jpg",
+    image: "/images/3.png",
     tag: "Best Sellers",
     title: "Your Signature",
     highlight: "Awaits You",
