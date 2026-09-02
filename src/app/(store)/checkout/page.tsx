@@ -43,6 +43,11 @@ export default function CheckoutPage() {
     paymentScreenshot: "",
   })
 
+  // Coupon state
+  const [couponCode, setCouponCode] = useState("")
+  const [applyingCoupon, setApplyingCoupon] = useState(false)
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number } | null>(null)
+
   useEffect(() => {
     setMounted(true)
     const stored = localStorage.getItem("cart")
@@ -55,7 +60,8 @@ export default function CheckoutPage() {
   )
 
   const shipping = subtotal > 5000 ? 0 : 200
-  const total = subtotal + shipping
+  const discount = appliedCoupon?.discount ?? 0
+  const total = Math.max(0, subtotal + shipping - discount)
 
   // ✅ Upload image to your API
   async function uploadImage(file: File) {
@@ -71,6 +77,36 @@ export default function CheckoutPage() {
 
     const data = await res.json()
     return data.url as string
+  }
+
+  async function handleApplyCoupon() {
+    if (!couponCode.trim()) return toast.error("Enter a coupon code")
+
+    setApplyingCoupon(true)
+    try {
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: couponCode, subtotal }),
+      })
+
+      const data = await res.json()
+
+      if (!res.ok) throw new Error(data.error || "Invalid coupon")
+
+      setAppliedCoupon({ code: data.code, discount: data.discount })
+      toast.success(`Coupon applied: Rs ${data.discount} off`)
+    } catch (err: any) {
+      setAppliedCoupon(null)
+      toast.error(err.message)
+    } finally {
+      setApplyingCoupon(false)
+    }
+  }
+
+  function handleRemoveCoupon() {
+    setAppliedCoupon(null)
+    setCouponCode("")
   }
 
   async function handlePlaceOrder() {
@@ -91,9 +127,11 @@ export default function CheckoutPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
-          subtotal,
-          shippingCost: shipping,
-          total,
+          subtotal: String(subtotal),
+          shippingCost: String(shipping),
+          discount: String(discount),
+          couponCode: appliedCoupon?.code ?? null,
+          total: String(total),
           paymentMethod: "COD",
 
           items: cart.map((item) => ({
@@ -104,7 +142,11 @@ export default function CheckoutPage() {
         }),
       })
 
-      if (!res.ok) throw new Error()
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        console.error("Order failed:", errData)
+        throw new Error(errData.details || errData.error || "Failed to place order")
+      }
 
       const order = await res.json()
 
@@ -113,8 +155,8 @@ export default function CheckoutPage() {
 
       toast.success("Order placed successfully!")
       router.push(`/order-success?order=${order.orderNumber}`)
-    } catch {
-      toast.error("Failed to place order. Please try again.")
+    } catch (err: any) {
+      toast.error(err.message || "Failed to place order. Please try again.")
     } finally {
       setPlacing(false)
     }
@@ -225,31 +267,31 @@ export default function CheckoutPage() {
           {/* PAYMENT PROOF */}
           <div className="bg-gradient-to-r from-green-600 to-rose-600 text-white rounded-xl p-6 space-y-4 shadow-lg">
 
-  <p className="text-lg md:text-xl font-extrabold tracking-wide">
-    ⚠️ IMPORTANT PAYMENT INSTRUCTIONS
-  </p>
+            <p className="text-lg md:text-xl font-extrabold tracking-wide">
+              ⚠️ IMPORTANT PAYMENT INSTRUCTIONS
+            </p>
 
-  <p className="text-sm md:text-base font-medium">
-    Please transfer your payment to the bank account below:
-  </p>
+            <p className="text-sm md:text-base font-medium">
+              Please transfer your payment to the bank account below:
+            </p>
 
-  <div className="bg-white/10 border border-white/20 rounded-lg p-4 text-sm space-y-1 font-medium">
-    <p><span className="font-bold">Bank:</span> United Bank Limited (UBL)</p>
-    <p><span className="font-bold">Account Name:</span> Aizaz Ul Hassan</p>
-    <p><span className="font-bold">Account Number:</span> 0577294618176</p>
-    <p><span className="font-bold">IBAN:</span> PK45UNIL0109000294618176</p>
-  </div>
+            <div className="bg-white/10 border border-white/20 rounded-lg p-4 text-sm space-y-1 font-medium">
+              <p><span className="font-bold">Bank:</span> United Bank Limited (UBL)</p>
+              <p><span className="font-bold">Account Name:</span> Aizaz Ul Hassan</p>
+              <p><span className="font-bold">Account Number:</span> 0577294618176</p>
+              <p><span className="font-bold">IBAN:</span> PK45UNIL0109000294618176</p>
+            </div>
 
-  <p className="text-yellow-200 font-bold text-sm md:text-base">
-    🚫 Your order will NOT be processed until payment is confirmed.
-  </p>
+            <p className="text-yellow-200 font-bold text-sm md:text-base">
+              🚫 Your order will NOT be processed until payment is confirmed.
+            </p>
 
-  <p className="text-white/90 text-sm md:text-base">
-    After payment, upload your screenshot below. Our team will contact you shortly to confirm your order.
-  </p>
-</div>
+            <p className="text-white/90 text-sm md:text-base">
+              After payment, upload your screenshot below. Our team will contact you shortly to confirm your order.
+            </p>
+          </div>
           <Card>
-            
+
             <CardHeader>
               <CardTitle>Payment Proof</CardTitle>
             </CardHeader>
@@ -324,7 +366,7 @@ export default function CheckoutPage() {
                   <div className="h-12 w-12 relative">
                     {item.image ? (
                       <Image
-                      src={getImageUrl(item.image)}
+                        src={getImageUrl(item.image)}
                         alt={item.name}
                         fill
                         className="object-cover rounded"
@@ -345,6 +387,29 @@ export default function CheckoutPage() {
                 </div>
               ))}
 
+              {/* Coupon input */}
+              <div className="flex gap-2 pt-2">
+                <Input
+                  placeholder="Coupon code"
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value)}
+                  disabled={!!appliedCoupon}
+                />
+                {appliedCoupon ? (
+                  <Button variant="outline" onClick={handleRemoveCoupon}>
+                    Remove
+                  </Button>
+                ) : (
+                  <Button onClick={handleApplyCoupon} disabled={applyingCoupon}>
+                    {applyingCoupon ? (
+                      <Loader2 className="animate-spin h-4 w-4" />
+                    ) : (
+                      "Apply"
+                    )}
+                  </Button>
+                )}
+              </div>
+
               <div className="border-t pt-3 space-y-2">
                 <div className="flex justify-between">
                   <span>Subtotal</span>
@@ -357,6 +422,13 @@ export default function CheckoutPage() {
                     {shipping === 0 ? "Free" : `Rs ${shipping}`}
                   </span>
                 </div>
+
+                {appliedCoupon && (
+                  <div className="flex justify-between text-green-600">
+                    <span>Discount ({appliedCoupon.code})</span>
+                    <span>- Rs {discount}</span>
+                  </div>
+                )}
 
                 <div className="flex justify-between font-bold">
                   <span>Total</span>

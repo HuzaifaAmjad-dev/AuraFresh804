@@ -10,11 +10,13 @@ import {
   ShoppingBag,
   Users,
   Tag,
+  Ticket,
   LogOut,
   Sparkles,
   ChartNoAxesCombined
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { toast } from "sonner"
 
 const navItems = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -22,12 +24,23 @@ const navItems = [
   { href: "/admin/products", label: "Products", icon: Package },
   { href: "/admin/orders", label: "Orders", icon: ShoppingBag },
   { href: "/admin/categories", label: "Categories", icon: Tag },
+  { href: "/admin/coupons", label: "Coupons", icon: Ticket },
   { href: "/admin/customers", label: "Customers", icon: Users },
 ]
 
 export default function AdminSidebar() {
   const pathname = usePathname()
   const router = useRouter()
+
+  async function handleLogout() {
+    try {
+      await fetch("/api/admin/logout", { method: "POST" })
+      router.push("/admin/login")
+      router.refresh()
+    } catch {
+      toast.error("Failed to log out")
+    }
+  }
 
   return (
     <aside className="w-64 bg-white border-r flex flex-col">
@@ -70,10 +83,10 @@ export default function AdminSidebar() {
         <Button
           variant="ghost"
           className="w-full justify-start text-red-500 hover:text-red-600 hover:bg-red-50"
-          onClick={() => router.push("/")}
+          onClick={handleLogout}
         >
           <LogOut className="h-5 w-5 mr-3" />
-          Exit Admin
+          Logout
         </Button>
       </div>
     </aside>

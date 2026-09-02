@@ -132,6 +132,8 @@ import {
     subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
     shippingCost: decimal("shippingCost", { precision: 10, scale: 2 }).default("0"),
     total: decimal("total", { precision: 10, scale: 2 }).notNull(),
+    couponCode: text("couponCode"),
+    discount: decimal("discount", { precision: 10, scale: 2 }).default("0"),
     notes: text("notes"),
     customerName: text("customerName").notNull(),
     customerEmail: text("customerEmail"),
@@ -143,7 +145,6 @@ import {
     createdAt: timestamp("createdAt").defaultNow(),
     updatedAt: timestamp("updatedAt").defaultNow(),
   })
-  
   // Order Items
   export const orderItems = pgTable("order_items", {
     id: text("id").primaryKey().$defaultFn(() => createId()),
@@ -216,3 +217,15 @@ export const usersRelations = relations(users, ({ many }) => ({
       references: [users.id],
     }),
   }))
+  // Coupons
+export const coupons = pgTable("coupons", {
+  id: text("id").primaryKey().$defaultFn(() => createId()),
+  code: text("code").notNull().unique(),
+  discountAmount: decimal("discountAmount", { precision: 10, scale: 2 }).notNull(),
+  isActive: boolean("isActive").default(true),
+  usageLimit: integer("usageLimit"), // null = unlimited
+  usedCount: integer("usedCount").default(0),
+  expiresAt: timestamp("expiresAt"), // null = never expires
+  createdAt: timestamp("createdAt").defaultNow(),
+  updatedAt: timestamp("updatedAt").defaultNow(),
+})

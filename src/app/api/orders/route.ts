@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/db"
-import { orders, orderItems, products } from "@/lib/schema"
-import { desc, eq } from "drizzle-orm"
+import { orders, orderItems, products, coupons } from "@/lib/schema"
+import { desc, eq, sql } from "drizzle-orm"
 import { createId } from "@paralleldrive/cuid2"
 import { cookies } from "next/headers"
 import { verifyToken } from "@/lib/auth"
@@ -32,11 +32,23 @@ export async function POST(req: NextRequest) {
     let userId = null
 
     if (token) {
-      const user = (await verifyToken(token)) as any
-      userId = user.id
+      try {
+        const user = (await verifyToken(token)) as any
+        userId = user.id
+      } catch {
+        userId = null
+      }
     }
 
     const body = await req.json()
+
+    if (!body.items || body.items.length === 0) {
+      return NextResponse.json({ error: "Cart is empty" }, { status: 400 })
+    }
+    if (!body.customerName || !body.customerPhone || !body.address || !body.city || !body.province) {
+      return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
+    }
+
     const orderId = createId()
 
     // 1. Create order
@@ -65,11 +77,21 @@ export async function POST(req: NextRequest) {
       paymentScreenshot: body.paymentScreenshot ?? null,
       amountSent: body.amountSent ?? null,
 
+      couponCode: body.couponCode ?? null,
+      discount: body.discount || 0,
+
       createdAt: new Date(),
       updatedAt: new Date(),
     })
 
-    // 2. Insert items
+    // 2. Increment coupon usage (if a coupon was applied)
+    if (body.couponCode) {
+      await db.update(coupons)
+        .set({ usedCount: sql`${coupons.usedCount} + 1` })
+        .where(eq(coupons.code, body.couponCode))
+    }
+
+    // 3. Insert items
     await db.insert(orderItems).values(
       body.items.map((item: any) => ({
         id: createId(),
@@ -81,7 +103,7 @@ export async function POST(req: NextRequest) {
       }))
     )
 
-    // 3. Update stock directly
+    // 4. Update stock directly
     for (const item of body.items) {
       const product = await db.query.products.findFirst({
         where: (p, { eq }) => eq(p.id, item.productId),

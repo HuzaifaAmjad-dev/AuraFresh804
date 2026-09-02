@@ -15,6 +15,13 @@
       "when": 1777972461309,
       "tag": "0001_quick_absorbing_man",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1788324301934,
+      "tag": "0002_mature_roxanne_simpson",
+      "breakpoints": true
     }
   ]
 }
