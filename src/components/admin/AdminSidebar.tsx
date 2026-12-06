@@ -13,7 +13,8 @@ import {
   Ticket,
   LogOut,
   Sparkles,
-  ChartNoAxesCombined
+  ChartNoAxesCombined,
+  BookOpen
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
@@ -25,6 +26,7 @@ const navItems = [
   { href: "/admin/orders", label: "Orders", icon: ShoppingBag },
   { href: "/admin/categories", label: "Categories", icon: Tag },
   { href: "/admin/coupons", label: "Coupons", icon: Ticket },
+  { href: "/admin/ledger", label: "Ledger", icon: BookOpen },
   { href: "/admin/customers", label: "Customers", icon: Users },
 ]
 

@@ -53,6 +53,7 @@ export async function POST(req: NextRequest) {
       season: body.season || null,
       createdAt: new Date(),
       updatedAt: new Date(),
+      codAvailable: body.codAvailable ?? true,
     })
 
     const product = await db.query.products.findFirst({

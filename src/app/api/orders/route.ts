@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/db"
 import { orders, orderItems, products, coupons } from "@/lib/schema"
-import { desc, eq, sql } from "drizzle-orm"
+import { desc, eq, sql, and, or, isNull } from "drizzle-orm"
 import { createId } from "@paralleldrive/cuid2"
 import { cookies } from "next/headers"
 import { verifyToken } from "@/lib/auth"
+import { getShippingCost } from "@/lib/shipping"
 
 export const dynamic = "force-dynamic"
 
@@ -49,8 +50,80 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
     }
 
-    const orderId = createId()
+// Recalculate subtotal from real product prices
+const productIds = body.items.map((i: any) => i.productId)
+const dbProducts = await db.query.products.findMany({
+  where: (p, { inArray }) => inArray(p.id, productIds),
+})
+const priceById = new Map<string, number>(
+  dbProducts.map((p) => [p.id, Number(p.price)] as [string, number])
+)
 
+let subtotal = 0
+const lineItems: { productId: string; quantity: number; price: number }[] = []
+for (const item of body.items) {
+  const price = priceById.get(item.productId)
+  const quantity = Number(item.quantity)
+  if (price === undefined || !Number.isInteger(quantity) || quantity < 1) {
+    return NextResponse.json({ error: "Invalid cart item" }, { status: 400 })
+  }
+  subtotal += price * quantity
+  lineItems.push({ productId: item.productId, quantity, price })
+}
+const paymentMethod = body.paymentMethod || "COD"
+if (!["COD", "BANK_TRANSFER"].includes(paymentMethod)) {
+  return NextResponse.json({ error: "Invalid payment method" }, { status: 400 })
+}
+if (paymentMethod === "COD") {
+  const blocked = dbProducts.filter((p) => p.codAvailable === false)
+  if (blocked.length > 0) {
+    return NextResponse.json(
+      { error: `Cash on delivery is not available for: ${blocked.map((p) => p.name).join(", ")}` },
+      { status: 400 }
+    )
+  }
+}
+// Validate coupon and calculate discount
+let discount = 0
+let couponCode: string | null = null
+
+if (body.couponCode) {
+  const coupon = await db.query.coupons.findFirst({
+    where: (c, { eq }) => eq(c.code, String(body.couponCode).trim().toUpperCase()),
+  })
+
+  if (!coupon || !coupon.isActive) {
+    return NextResponse.json({ error: "Invalid or inactive coupon" }, { status: 400 })
+  }
+  if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) {
+    return NextResponse.json({ error: "This coupon has expired" }, { status: 400 })
+  }
+
+  const [claimed] = await db.update(coupons)
+    .set({ usedCount: sql`coalesce(${coupons.usedCount}, 0) + 1` })
+    .where(and(
+      eq(coupons.id, coupon.id),
+      or(
+        isNull(coupons.usageLimit),
+        sql`coalesce(${coupons.usedCount}, 0) < ${coupons.usageLimit}`
+      )
+    ))
+    .returning()
+
+  if (!claimed) {
+    return NextResponse.json({ error: "This coupon has reached its usage limit" }, { status: 400 })
+  }
+
+  const value = Number(coupon.discountAmount)
+  const raw = coupon.discountType === "percentage" ? (subtotal * value) / 100 : value
+  discount = Math.min(Math.round(raw), subtotal)
+  couponCode = coupon.code
+}
+
+const shippingCost = getShippingCost(subtotal - discount)
+const total = subtotal - discount + shippingCost
+
+const orderId = createId()
     // 1. Create order
     await db.insert(orders).values({
       id: orderId,
@@ -66,9 +139,9 @@ export async function POST(req: NextRequest) {
       province: body.province,
       postalCode: body.postalCode || null,
 
-      subtotal: body.subtotal,
-      shippingCost: body.shippingCost || 0,
-      total: body.total,
+    subtotal: String(subtotal),
+shippingCost: String(shippingCost),
+total: String(total),
 
       notes: body.notes || null,
       paymentMethod: body.paymentMethod || "COD",
@@ -77,34 +150,34 @@ export async function POST(req: NextRequest) {
       paymentScreenshot: body.paymentScreenshot ?? null,
       amountSent: body.amountSent ?? null,
 
-      couponCode: body.couponCode ?? null,
-      discount: body.discount || 0,
+      couponCode,
+discount: String(discount),
 
       createdAt: new Date(),
       updatedAt: new Date(),
     })
 
     // 2. Increment coupon usage (if a coupon was applied)
-    if (body.couponCode) {
-      await db.update(coupons)
-        .set({ usedCount: sql`${coupons.usedCount} + 1` })
-        .where(eq(coupons.code, body.couponCode))
-    }
+    // if (body.couponCode) {
+    //   await db.update(coupons)
+    //     .set({ usedCount: sql`${coupons.usedCount} + 1` })
+    //     .where(eq(coupons.code, body.couponCode))
+    // }
 
     // 3. Insert items
     await db.insert(orderItems).values(
-      body.items.map((item: any) => ({
-        id: createId(),
-        orderId,
-        productId: item.productId,
-        quantity: item.quantity,
-        price: item.price,
-        total: item.price * item.quantity,
-      }))
+     lineItems.map((item) => ({
+  id: createId(),
+  orderId,
+  productId: item.productId,
+  quantity: item.quantity,
+  price: String(item.price),
+  total: String(item.price * item.quantity),
+}))
     )
 
     // 4. Update stock directly
-    for (const item of body.items) {
+    for (const item of lineItems) {
       const product = await db.query.products.findFirst({
         where: (p, { eq }) => eq(p.id, item.productId),
       })

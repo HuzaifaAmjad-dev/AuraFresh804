@@ -38,10 +38,11 @@ export default function EditProductPage() {
     description: "",
     price: "",
     comparePrice: "",
+    costPrice: "",
     stock: "",
     categoryId: "",
-    volumeAmount: "",   // ← replace volume: ""
-    volumeUnit: "ml",   // ← add this
+    volumeAmount: "",
+    volumeUnit: "ml",
     gender: "UNISEX",
     occasion: "",
     season: "",
@@ -50,6 +51,7 @@ export default function EditProductPage() {
     baseNotes: "",
     isActive: true,
     isFeatured: false,
+    codAvailable: true,
   })
 
   useEffect(() => {
@@ -64,10 +66,11 @@ export default function EditProductPage() {
         description: product.description,
         price: product.price.toString(),
         comparePrice: product.comparePrice?.toString() || "",
+        costPrice: product.costPrice != null ? Number(product.costPrice).toString() : "",
         stock: product.stock.toString(),
         categoryId: product.categoryId,
-        volumeAmount: product.volume ? product.volume.replace(/[^0-9.]/g, "") : "",  // ← extract number
-        volumeUnit: product.volume ? product.volume.replace(/[0-9.]/g, "") || "ml" : "ml",  // ← extract unit
+        volumeAmount: product.volume ? product.volume.replace(/[^0-9.]/g, "") : "",
+        volumeUnit: product.volume ? product.volume.replace(/[0-9.]/g, "") || "ml" : "ml",
         gender: product.gender,
         occasion: product.occasion || "",
         season: product.season || "",
@@ -76,6 +79,7 @@ export default function EditProductPage() {
         baseNotes: product.baseNotes?.join(", ") || "",
         isActive: product.isActive,
         isFeatured: product.isFeatured,
+        codAvailable: product.codAvailable ?? true,
       })
       setLoading(false)
     })
@@ -85,12 +89,12 @@ export default function EditProductPage() {
     const files = e.target.files
     if (!files) return
     setUploading(true)
-  
+
     try {
       for (const file of Array.from(files)) {
         const formData = new FormData()
         formData.append("file", file)
-  
+
         const res = await fetch("/api/upload", { method: "POST", body: formData })
         const data = await res.json()
         if (data.url) {
@@ -122,8 +126,9 @@ export default function EditProductPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
+          costPrice: form.costPrice ? Number(form.costPrice) : 0,
           images,
-          volume: form.volumeAmount ? `${form.volumeAmount}${form.volumeUnit}` : "",  // ← combine
+          volume: form.volumeAmount ? `${form.volumeAmount}${form.volumeUnit}` : "",
           topNotes: form.topNotes.split(",").map((s) => s.trim()).filter(Boolean),
           middleNotes: form.middleNotes.split(",").map((s) => s.trim()).filter(Boolean),
           baseNotes: form.baseNotes.split(",").map((s) => s.trim()).filter(Boolean),
@@ -206,6 +211,15 @@ export default function EditProductPage() {
                     onChange={(e) => setForm({ ...form, comparePrice: e.target.value })}
                   />
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Cost Price (Rs.) – used for profit, never shown to customers</Label>
+                <Input
+                  type="number"
+                  value={form.costPrice}
+                  onChange={(e) => setForm({ ...form, costPrice: e.target.value })}
+                />
               </div>
             </CardContent>
           </Card>
@@ -336,34 +350,32 @@ export default function EditProductPage() {
                 </Select>
               </div>
               <div className="space-y-2">
-              <div className="space-y-2">
-  <Label>Volume</Label>
-  <div className="flex">
-    <Input
-      type="number"
-      min={0}
-      placeholder="0"
-      value={form.volumeAmount}
-      onChange={(e) => setForm({ ...form, volumeAmount: e.target.value })}
-      className="rounded-r-none w-24 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-    />
-    <Select
-      value={form.volumeUnit}
-      onValueChange={(v) => setForm({ ...form, volumeUnit: v })}
-    >
-      <SelectTrigger className="rounded-l-none border-l-0 w-24">
-        <SelectValue placeholder="Unit" />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="mg">mg</SelectItem>
-        <SelectItem value="gm">gm</SelectItem>
-        <SelectItem value="ml">ml</SelectItem>
-        <SelectItem value="l">l</SelectItem>
-        <SelectItem value="oz">oz</SelectItem>
-      </SelectContent>
-    </Select>
-  </div>
-</div>
+                <Label>Volume</Label>
+                <div className="flex">
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder="0"
+                    value={form.volumeAmount}
+                    onChange={(e) => setForm({ ...form, volumeAmount: e.target.value })}
+                    className="rounded-r-none w-24 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  />
+                  <Select
+                    value={form.volumeUnit}
+                    onValueChange={(v) => setForm({ ...form, volumeUnit: v })}
+                  >
+                    <SelectTrigger className="rounded-l-none border-l-0 w-24">
+                      <SelectValue placeholder="Unit" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="mg">mg</SelectItem>
+                      <SelectItem value="gm">gm</SelectItem>
+                      <SelectItem value="ml">ml</SelectItem>
+                      <SelectItem value="l">l</SelectItem>
+                      <SelectItem value="oz">oz</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
               <div className="space-y-2">
                 <Label>Stock</Label>
@@ -396,6 +408,15 @@ export default function EditProductPage() {
                   type="checkbox"
                   checked={form.isFeatured}
                   onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })}
+                  className="h-4 w-4"
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <Label>Cash on Delivery available</Label>
+                <input
+                  type="checkbox"
+                  checked={form.codAvailable}
+                  onChange={(e) => setForm({ ...form, codAvailable: e.target.checked })}
                   className="h-4 w-4"
                 />
               </div>

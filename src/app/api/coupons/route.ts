@@ -24,14 +24,27 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
 
-    if (!body.code || !body.discountAmount) {
-      return NextResponse.json({ error: "Code and discount amount are required" }, { status: 400 })
+    const discountType = body.discountType ?? "fixed"
+    const value = Number(body.discountAmount)
+
+    if (!body.code || !value) {
+      return NextResponse.json({ error: "Code and discount value are required" }, { status: 400 })
+    }
+    if (!["fixed", "percentage"].includes(discountType)) {
+      return NextResponse.json({ error: "Invalid discount type" }, { status: 400 })
+    }
+    if (value <= 0) {
+      return NextResponse.json({ error: "Discount must be greater than 0" }, { status: 400 })
+    }
+    if (discountType === "percentage" && value > 100) {
+      return NextResponse.json({ error: "Percentage must be between 1 and 100" }, { status: 400 })
     }
 
     const [coupon] = await db.insert(coupons).values({
       id: createId(),
       code: body.code.trim().toUpperCase(),
-      discountAmount: body.discountAmount,
+      discountType,
+      discountAmount: String(value),
       usageLimit: body.usageLimit || null,
       expiresAt: body.expiresAt ? new Date(body.expiresAt) : null,
       isActive: true,

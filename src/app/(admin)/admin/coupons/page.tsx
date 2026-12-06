@@ -10,6 +10,7 @@ import { Loader2, Trash2 } from "lucide-react"
 interface Coupon {
   id: string
   code: string
+  discountType: "fixed" | "percentage"
   discountAmount: string
   isActive: boolean
   usageLimit: number | null
@@ -17,12 +18,20 @@ interface Coupon {
   expiresAt: string | null
 }
 
+const emptyForm = {
+  code: "",
+  discountType: "percentage",
+  discountAmount: "",
+  usageLimit: "",
+  expiresAt: "",
+}
+
 export default function CouponsPage() {
   const [coupons, setCoupons] = useState<Coupon[]>([])
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
 
-  const [form, setForm] = useState({ code: "", discountAmount: "", usageLimit: "", expiresAt: "" })
+  const [form, setForm] = useState(emptyForm)
 
   async function loadCoupons() {
     setLoading(true)
@@ -34,7 +43,12 @@ export default function CouponsPage() {
   useEffect(() => { loadCoupons() }, [])
 
   async function handleCreate() {
-    if (!form.code || !form.discountAmount) return toast.error("Code and discount amount required")
+    const value = Number(form.discountAmount)
+    if (!form.code || !value) return toast.error("Code and discount value required")
+    if (form.discountType === "percentage" && (value <= 0 || value > 100)) {
+      return toast.error("Percentage must be between 1 and 100")
+    }
+
     setCreating(true)
     try {
       const res = await fetch("/api/coupons", {
@@ -42,6 +56,7 @@ export default function CouponsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           code: form.code,
+          discountType: form.discountType,
           discountAmount: form.discountAmount,
           usageLimit: form.usageLimit ? Number(form.usageLimit) : null,
           expiresAt: form.expiresAt || null,
@@ -50,7 +65,7 @@ export default function CouponsPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "Failed to create coupon")
       toast.success("Coupon created")
-      setForm({ code: "", discountAmount: "", usageLimit: "", expiresAt: "" })
+      setForm(emptyForm)
       loadCoupons()
     } catch (err: any) {
       toast.error(err.message)
@@ -80,15 +95,25 @@ export default function CouponsPage() {
 
       <Card>
         <CardHeader><CardTitle>Create Coupon</CardTitle></CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <CardContent className="grid grid-cols-1 md:grid-cols-5 gap-4">
           <Input
-            placeholder="Code (e.g. SAVE200)"
+            placeholder="Code (e.g. SAVE25)"
             value={form.code}
             onChange={(e) => setForm({ ...form, code: e.target.value })}
           />
+          <select
+            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+            value={form.discountType}
+            onChange={(e) => setForm({ ...form, discountType: e.target.value })}
+          >
+            <option value="percentage">Percentage (%)</option>
+            <option value="fixed">Fixed amount (Rs)</option>
+          </select>
           <Input
-            placeholder="Discount amount (Rs)"
+            placeholder={form.discountType === "percentage" ? "Percent (e.g. 25)" : "Amount (Rs)"}
             type="number"
+            min={1}
+            max={form.discountType === "percentage" ? 100 : undefined}
             value={form.discountAmount}
             onChange={(e) => setForm({ ...form, discountAmount: e.target.value })}
           />
@@ -104,7 +129,7 @@ export default function CouponsPage() {
             value={form.expiresAt}
             onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
           />
-          <Button onClick={handleCreate} disabled={creating} className="md:col-span-4 w-fit">
+          <Button onClick={handleCreate} disabled={creating} className="md:col-span-5 w-fit">
             {creating ? <Loader2 className="animate-spin mr-2 h-4 w-4" /> : null}
             Create Coupon
           </Button>
@@ -125,7 +150,10 @@ export default function CouponsPage() {
                   <div>
                     <p className="font-semibold">{c.code}</p>
                     <p className="text-xs text-gray-500">
-                      Rs {c.discountAmount} off · used {c.usedCount}{c.usageLimit ? `/${c.usageLimit}` : ""}
+                      {c.discountType === "percentage"
+                        ? `${Number(c.discountAmount)}% off`
+                        : `Rs ${c.discountAmount} off`}
+                      {" "}· used {c.usedCount}{c.usageLimit ? `/${c.usageLimit}` : ""}
                       {c.expiresAt ? ` · expires ${new Date(c.expiresAt).toLocaleDateString()}` : ""}
                     </p>
                   </div>

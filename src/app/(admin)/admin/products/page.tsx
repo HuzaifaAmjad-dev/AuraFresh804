@@ -18,6 +18,7 @@ interface Product {
   stock: number
   isActive: boolean
   isFeatured: boolean
+  codAvailable?: boolean
   gender: string
   volume?: string
   category: { name: string }
@@ -30,7 +31,7 @@ export default function ProductsPage() {
   async function fetchProducts() {
     const res = await fetch("/api/products")
     const data = await res.json()
-  
+
     setProducts(data.filter((p: any) => !p.isDeleted))
     setLoading(false)
   }
@@ -115,12 +116,17 @@ export default function ProductsPage() {
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 mb-3">
+                <div className="flex flex-wrap items-center gap-2 mb-3">
                   <Badge variant="outline">{product.gender}</Badge>
                   {product.volume && (
                     <Badge variant="outline">{product.volume}</Badge>
                   )}
                   <Badge variant="outline">Stock: {product.stock}</Badge>
+                  {product.codAvailable === false && (
+                    <Badge variant="outline" className="text-red-600 border-red-300">
+                      No COD
+                    </Badge>
+                  )}
                 </div>
                 <div className="flex gap-2">
                   <Link href={`/admin/products/${product.id}`} className="flex-1">

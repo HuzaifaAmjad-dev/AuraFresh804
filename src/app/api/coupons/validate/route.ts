@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/db"
-import { coupons } from "@/lib/schema"
 
 export async function POST(req: NextRequest) {
   try {
@@ -8,6 +7,11 @@ export async function POST(req: NextRequest) {
 
     if (!code) {
       return NextResponse.json({ error: "Coupon code is required" }, { status: 400 })
+    }
+
+    const total = Number(subtotal)
+    if (!Number.isFinite(total) || total <= 0) {
+      return NextResponse.json({ error: "Invalid order total" }, { status: 400 })
     }
 
     const coupon = await db.query.coupons.findFirst({
@@ -27,11 +31,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "This coupon has reached its usage limit" }, { status: 400 })
     }
 
-    const discount = Math.min(Number(coupon.discountAmount), Number(subtotal))
+    const value = Number(coupon.discountAmount)
+    const raw = coupon.discountType === "percentage" ? (total * value) / 100 : value
+    const discount = Math.min(Math.round(raw), total)
 
     return NextResponse.json({
       valid: true,
       code: coupon.code,
+      discountType: coupon.discountType,
+      discountValue: value,
       discount,
     })
   } catch (error: any) {

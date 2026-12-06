@@ -76,6 +76,7 @@ export async function PUT(
         occasion: body.occasion || null,
         season: body.season || null,
         updatedAt: new Date(),
+        codAvailable: body.codAvailable ?? true,
       })
       .where(eq(products.id, id))
 

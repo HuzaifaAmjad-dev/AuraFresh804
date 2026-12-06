@@ -75,7 +75,7 @@ export default function CartPage() {
     (sum, item) => sum + item.price * item.quantity,
     0
   )
-  const shipping = subtotal > 5000 ? 0 : 200
+  const shipping = subtotal > 5000 ? 0 : 300
   const total = subtotal + shipping
 
   if (!mounted) return null

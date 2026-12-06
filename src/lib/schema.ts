@@ -1,6 +1,6 @@
 import {
     pgTable, text, timestamp, boolean, decimal,
-    integer, pgEnum, uniqueIndex
+    integer, pgEnum, uniqueIndex, numeric
   } from "drizzle-orm/pg-core"
   import { relations } from "drizzle-orm"
   import { createId } from "@paralleldrive/cuid2"
@@ -88,9 +88,11 @@ import {
     middleNotes: text("middleNotes").array().default([]),
     baseNotes: text("baseNotes").array().default([]),
     occasion: text("occasion"),
+    codAvailable: boolean("codAvailable").notNull().default(true),
     season: text("season"),
     createdAt: timestamp("createdAt").defaultNow(),
     updatedAt: timestamp("updatedAt").defaultNow(),
+    costPrice: numeric("costPrice", { precision: 10, scale: 2 }).notNull().default("0"),
   })
   
   export const reviews = pgTable(
@@ -222,6 +224,7 @@ export const coupons = pgTable("coupons", {
   id: text("id").primaryKey().$defaultFn(() => createId()),
   code: text("code").notNull().unique(),
   discountAmount: decimal("discountAmount", { precision: 10, scale: 2 }).notNull(),
+  discountType: text("discountType").notNull().default("fixed"),
   isActive: boolean("isActive").default(true),
   usageLimit: integer("usageLimit"), // null = unlimited
   usedCount: integer("usedCount").default(0),

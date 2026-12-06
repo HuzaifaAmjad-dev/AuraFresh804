@@ -34,10 +34,11 @@ export default function NewProductPage() {
     description: "",
     price: "",
     comparePrice: "",
+    costPrice: "",
     stock: "",
     categoryId: "",
-    volumeAmount: "",      // ← replace volume: ""
-    volumeUnit: "ml",      // ← add this
+    volumeAmount: "",
+    volumeUnit: "ml",
     gender: "UNISEX",
     occasion: "",
     season: "",
@@ -46,6 +47,7 @@ export default function NewProductPage() {
     baseNotes: "",
     isActive: true,
     isFeatured: false,
+    codAvailable: true,
   })
 
   useEffect(() => {
@@ -95,8 +97,9 @@ export default function NewProductPage() {
           ...form,
           price: Number(form.price),
           comparePrice: form.comparePrice ? Number(form.comparePrice) : null,
+          costPrice: form.costPrice ? Number(form.costPrice) : 0,
           stock: Number(form.stock),
-          volume: form.volumeAmount ? `${form.volumeAmount}${form.volumeUnit}` : "", // ← combine into "50ml"
+          volume: form.volumeAmount ? `${form.volumeAmount}${form.volumeUnit}` : "",
           images,
           topNotes: form.topNotes.split(",").map((s) => s.trim()).filter(Boolean),
           middleNotes: form.middleNotes.split(",").map((s) => s.trim()).filter(Boolean),
@@ -150,7 +153,6 @@ export default function NewProductPage() {
                 />
               </div>
 
-              {/* ✅ Rich Text Editor replaces plain Textarea */}
               <div className="space-y-2">
                 <Label>Description</Label>
                 <RichTextEditor
@@ -179,6 +181,16 @@ export default function NewProductPage() {
                     onChange={(e) => setForm({ ...form, comparePrice: e.target.value })}
                   />
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Cost Price (Rs.) – used for profit, never shown to customers</Label>
+                <Input
+                  type="number"
+                  placeholder="1500"
+                  value={form.costPrice}
+                  onChange={(e) => setForm({ ...form, costPrice: e.target.value })}
+                />
               </div>
             </CardContent>
           </Card>
@@ -307,34 +319,32 @@ export default function NewProductPage() {
                 </Select>
               </div>
               <div className="space-y-2">
-              <div className="space-y-2">
-              <Label>Volume</Label>
-<div className="flex">
-  <Input
-    type="number"
-    min={0}
-    placeholder="0"
-    value={form.volumeAmount}
-    onChange={(e) => setForm({ ...form, volumeAmount: e.target.value })}
-    className="rounded-r-none w-24 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-  />
-  <Select
-    value={form.volumeUnit}
-    onValueChange={(v) => setForm({ ...form, volumeUnit: v })}
-  >
-    <SelectTrigger className="rounded-l-none border-l-0 w-24">
-      <SelectValue placeholder="Unit" />
-    </SelectTrigger>
-    <SelectContent>
-      <SelectItem value="mg">mg</SelectItem>
-      <SelectItem value="gm">gm</SelectItem>
-      <SelectItem value="ml">ml</SelectItem>
-      <SelectItem value="l">l</SelectItem>
-      <SelectItem value="oz">oz</SelectItem>
-    </SelectContent>
-  </Select>
-</div>
-</div>
+                <Label>Volume</Label>
+                <div className="flex">
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder="0"
+                    value={form.volumeAmount}
+                    onChange={(e) => setForm({ ...form, volumeAmount: e.target.value })}
+                    className="rounded-r-none w-24 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  />
+                  <Select
+                    value={form.volumeUnit}
+                    onValueChange={(v) => setForm({ ...form, volumeUnit: v })}
+                  >
+                    <SelectTrigger className="rounded-l-none border-l-0 w-24">
+                      <SelectValue placeholder="Unit" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="mg">mg</SelectItem>
+                      <SelectItem value="gm">gm</SelectItem>
+                      <SelectItem value="ml">ml</SelectItem>
+                      <SelectItem value="l">l</SelectItem>
+                      <SelectItem value="oz">oz</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
               <div className="space-y-2">
                 <Label>Stock</Label>
@@ -368,6 +378,15 @@ export default function NewProductPage() {
                   type="checkbox"
                   checked={form.isFeatured}
                   onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })}
+                  className="h-4 w-4"
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <Label>Cash on Delivery available</Label>
+                <input
+                  type="checkbox"
+                  checked={form.codAvailable}
+                  onChange={(e) => setForm({ ...form, codAvailable: e.target.checked })}
                   className="h-4 w-4"
                 />
               </div>
